@@ -27,3 +27,8 @@ dist-ssr
 *.db
 geosense.db
 
+# Python compiled cache
+__pycache__/
+*.pyc
+
+
