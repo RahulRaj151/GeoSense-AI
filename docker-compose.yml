@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  # Spatial PostgreSQL + PostGIS database container
+  db:
+    image: postgis/postgis:15-3.3
+    container_name: geosense-db
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=geosense
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - geosense-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d geosense"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis in-memory cache container
+  redis:
+    image: redis:7-alpine
+    container_name: geosense-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - geosense-net
+
+  # Python FastAPI backend service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: geosense-backend
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_SERVER=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=geosense
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/geosense
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - geosense-net
+
+  # React frontend static server
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: geosense-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - geosense-net
+
+volumes:
+  pgdata:
+
+networks:
+  geosense-net:
+    driver: bridge
